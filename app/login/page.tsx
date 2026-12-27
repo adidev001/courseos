@@ -35,6 +35,7 @@ export default async function LoginPage({
           <Brand href="/login" />
           <nav className="flex items-center gap-4 text-sm font-medium text-ink-soft">
             <a href="#how" className="hidden hover:text-ink sm:inline">How it works</a>
+            <Link href="/demo" className="hidden hover:text-ink sm:inline">Demo</Link>
             <Link href="/privacy" className="hidden hover:text-ink sm:inline">Privacy</Link>
             <ThemeToggle />
           </nav>

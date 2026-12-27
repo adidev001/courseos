@@ -47,6 +47,16 @@ const NAV = [
     ),
   },
   {
+    href: "/stats",
+    label: "Stats",
+    icon: (
+      <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M4 19.5h16" />
+        <path d="M7 19.5v-6M12 19.5V7M17 19.5v-9" />
+      </svg>
+    ),
+  },
+  {
     href: "/settings",
     label: "Settings",
     icon: (

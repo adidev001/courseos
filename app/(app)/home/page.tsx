@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/auth";
 import {
   getCourses,
   getLessons,
+  getStudyDays,
   nextScheduledDate,
   overdueLessons,
   startNextLesson,
@@ -10,15 +11,19 @@ import {
 } from "@/lib/data";
 import { formatDayLabel, formatLongDate, formatMinutes, todayInTimeZone } from "@/lib/dates";
 import { effectiveMinutes } from "@/lib/types";
+import { computeStreaks } from "@/lib/stats";
+import { StudyHeatmap } from "@/components/StudyHeatmap";
 
 export default async function HomePage() {
   const { supabase, user, timeZone, displayName } = await requireUser();
-  const [courses, lessons] = await Promise.all([
+  const [courses, lessons, studyDays] = await Promise.all([
     getCourses(supabase, user.id),
     getLessons(supabase, user.id),
+    getStudyDays(supabase, user.id),
   ]);
 
   const today = todayInTimeZone(timeZone);
+  const streaks = computeStreaks(studyDays, today);
   const courseById = new Map(courses.map((c) => [c.id, c]));
   const todays = todaysLessons(lessons, today);
   const overdue = overdueLessons(lessons, today);
@@ -111,6 +116,40 @@ export default async function HomePage() {
           About {formatMinutes(remainingMinutes)} of study left across your unfinished lessons.
         </p>
       )}
+
+      {/* Streak + heatmap */}
+      <section className="mt-8 grid gap-4 lg:grid-cols-[280px_1fr]" aria-label="Study activity">
+        <div className="card p-6">
+          <p className="eyebrow">Streak</p>
+          <div className="mt-2 flex items-end gap-2">
+            <span className="font-display text-5xl leading-none tracking-tight text-accent">
+              {streaks.current}
+            </span>
+            <span className="muted mb-1 text-sm">
+              day{streaks.current === 1 ? "" : "s"} in a row
+            </span>
+          </div>
+          <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
+            <div>
+              <dt className="text-xs text-muted">Best streak</dt>
+              <dd className="mt-0.5 font-semibold">{streaks.best} days</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted">Study days</dt>
+              <dd className="mt-0.5 font-semibold">{streaks.totalDays}</dd>
+            </div>
+          </dl>
+          <p className="muted mt-4 text-xs leading-relaxed">
+            A study day counts the moment you start playing a lesson.
+          </p>
+        </div>
+        <div className="card p-6">
+          <p className="eyebrow">Last 12 weeks</p>
+          <div className="mt-4">
+            <StudyHeatmap studyDays={studyDays} today={today} />
+          </div>
+        </div>
+      </section>
 
       {/* Sections */}
       <section className="mt-8 grid gap-4 sm:grid-cols-2" aria-label="Explore">

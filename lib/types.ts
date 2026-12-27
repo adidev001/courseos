@@ -3,6 +3,15 @@ export type StudyDay = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 export interface Profile {
   user_id: string;
   time_zone: string;
+  display_name?: string | null;
+  reminder_time?: string | null;
+}
+
+export interface LessonNote {
+  user_id: string;
+  lesson_id: string;
+  body: string;
+  updated_at: string;
 }
 
 export interface Course {
@@ -15,6 +24,7 @@ export interface Course {
   playback_speed: number;
   created_at: string;
   api_refreshed_at: string;
+  sort_order?: number;
 }
 
 export interface Lesson {
@@ -30,6 +40,7 @@ export interface Lesson {
   scheduled_date: string | null; // YYYY-MM-DD
   last_position_seconds: number;
   completed_at: string | null;
+  bookmarked?: boolean;
 }
 
 export interface PlaylistLessonInput {

@@ -12,6 +12,16 @@ export function todayInTimeZone(timeZone: string, now: Date = new Date()): strin
   }).format(now);
 }
 
+/** Calendar date (YYYY-MM-DD) of an ISO timestamp in the given time zone. */
+export function dateInTimeZone(iso: string, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date(iso));
+}
+
 /** Parse YYYY-MM-DD into a UTC-noon Date (safe for date-only arithmetic). */
 export function parseDate(date: string): Date {
   const [y, m, d] = date.split("-").map(Number);

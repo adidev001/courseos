@@ -11,6 +11,7 @@ import {
 import { formatDayLabel, formatDuration, formatLongDate, formatMinutes, todayInTimeZone } from "@/lib/dates";
 import { effectiveMinutes } from "@/lib/types";
 import { StudyAnywayButton } from "@/components/StudyAnywayButton";
+import { StudyReminder } from "@/components/StudyReminder";
 
 function greetingFor(timeZone: string): string {
   const hour = Number(
@@ -64,6 +65,13 @@ export default async function TodayPage() {
 
   const dailyTarget = courses.reduce((sum, c) => sum + (c.study_days.includes(new Date(`${today}T12:00:00Z`).getUTCDay()) ? c.daily_minutes : 0), 0);
   const overallPercent = totalLessons > 0 ? Math.round((completedLessons / totalLessons) * 100) : 0;
+
+  const { data: profileRow } = await supabase
+    .from("profiles")
+    .select("reminder_time")
+    .eq("user_id", user.id)
+    .maybeSingle();
+  const reminderTime = (profileRow?.reminder_time as string | null) ?? "18:00";
 
   return (
     <div className="animate-rise">
@@ -231,6 +239,10 @@ export default async function TodayPage() {
               </ul>
             </section>
           )}
+
+          <section className="mb-8" aria-label="Reminder">
+            <StudyReminder minutesToday={Math.round(todaysMinutes)} lessonCount={todays.length} reminderTime={reminderTime} />
+          </section>
         </>
       )}
     </div>

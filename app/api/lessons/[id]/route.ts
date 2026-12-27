@@ -20,7 +20,7 @@ export async function PATCH(
   } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
 
-  let body: { action?: string; position?: number };
+  let body: { action?: string; position?: number; bookmarked?: boolean };
   try {
     body = await request.json();
   } catch {
@@ -43,6 +43,16 @@ export async function PATCH(
   const today = todayInTimeZone(profile?.time_zone ?? "UTC");
 
   switch (body.action) {
+    case "bookmark": {
+      const { error } = await supabase
+        .from("lessons")
+        .update({ bookmarked: !!body.bookmarked })
+        .eq("id", id)
+        .eq("user_id", user.id);
+      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+      return NextResponse.json({ ok: true, bookmarked: !!body.bookmarked });
+    }
+
     case "progress": {
       const position = Math.max(0, Math.round(Number(body.position) || 0));
       const { error } = await supabase

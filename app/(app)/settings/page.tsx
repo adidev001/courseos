@@ -1,18 +1,27 @@
 import { requireUser } from "@/lib/auth";
-import { getCourses, getLessons } from "@/lib/data";
-import { formatMinutes } from "@/lib/dates";
+import { getCourses, getLessons, getStudyDays } from "@/lib/data";
+import { formatMinutes, todayInTimeZone } from "@/lib/dates";
 import { SignOutButton } from "@/components/SignOutButton";
 import { TimeZoneForm } from "@/components/TimeZoneForm";
 import { DeleteAccountButton } from "@/components/DeleteAccountButton";
 import { ProfileNameForm } from "@/components/ProfileNameForm";
+import { ExportButtons } from "@/components/ExportButtons";
+import { StudyHeatmap } from "@/components/StudyHeatmap";
+import { ReminderTimeForm } from "@/components/ReminderTimeForm";
+import { computeStreaks } from "@/lib/stats";
 import { effectiveMinutes, MAX_COURSES_PER_USER } from "@/lib/types";
 
 export default async function SettingsPage() {
   const { supabase, user, timeZone, displayName } = await requireUser();
-  const [courses, lessons] = await Promise.all([
+  const [courses, lessons, studyDays, profileRow] = await Promise.all([
     getCourses(supabase, user.id),
     getLessons(supabase, user.id),
+    getStudyDays(supabase, user.id),
+    supabase.from("profiles").select("reminder_time").eq("user_id", user.id).maybeSingle(),
   ]);
+  const today = todayInTimeZone(timeZone);
+  const streaks = computeStreaks(studyDays, today);
+  const reminderTime = (profileRow.data?.reminder_time as string | null) ?? "";
 
   const completed = lessons.filter((l) => l.completed_at !== null).length;
   const inProgress = lessons.filter((l) => l.completed_at === null && l.last_position_seconds > 0).length;
@@ -110,17 +119,51 @@ export default async function SettingsPage() {
       </section>
 
       <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
-        <section className="card p-5 sm:p-6" aria-labelledby="tz-heading">
-          <h2 id="tz-heading" className="font-semibold">
-            Time zone
-          </h2>
-          <p className="muted mb-4 mt-1 text-sm">
-            Used to decide what &ldquo;today&rdquo; is for your schedule.
-          </p>
-          <TimeZoneForm initialTimeZone={timeZone} />
-        </section>
+        <div className="space-y-6">
+          <section className="card p-5 sm:p-6" aria-labelledby="tz-heading">
+            <h2 id="tz-heading" className="font-semibold">
+              Time zone
+            </h2>
+            <p className="muted mb-4 mt-1 text-sm">
+              Used to decide what &ldquo;today&rdquo; is for your schedule.
+            </p>
+            <TimeZoneForm initialTimeZone={timeZone} />
+          </section>
+
+          <section className="card p-5 sm:p-6" aria-labelledby="reminder-heading">
+            <h2 id="reminder-heading" className="font-semibold">
+              Daily reminder time
+            </h2>
+            <p className="muted mb-4 mt-1 text-sm">
+              When the browser reminder fires on days you have lessons planned.
+            </p>
+            <ReminderTimeForm initialTime={reminderTime} />
+          </section>
+
+          <section className="card p-5 sm:p-6" aria-labelledby="activity-heading">
+            <div className="mb-3 flex items-baseline justify-between">
+              <h2 id="activity-heading" className="font-semibold">
+                Study activity
+              </h2>
+              <span className="text-xs text-muted">
+                {streaks.current}-day streak · best {streaks.best}
+              </span>
+            </div>
+            <StudyHeatmap studyDays={studyDays} today={today} />
+          </section>
+        </div>
 
         <div className="space-y-6">
+          <section className="card p-5 sm:p-6" aria-labelledby="export-heading">
+            <h2 id="export-heading" className="font-semibold">
+              Export &amp; backup
+            </h2>
+            <p className="muted mb-4 mt-1 text-sm">
+              Read-only downloads of your data and schedule.
+            </p>
+            <ExportButtons />
+          </section>
+
           <section className="card p-5 sm:p-6" aria-labelledby="account-heading">
             <h2 id="account-heading" className="font-semibold">
               Account

@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/auth";
 import { getCourses, getLessons } from "@/lib/data";
 import { formatDayLabel, formatMinutes, todayInTimeZone } from "@/lib/dates";
 import { AddCourseForm } from "@/components/AddCourseForm";
+import { CourseReorderControls } from "@/components/CourseReorderControls";
 import { MAX_COURSES_PER_USER, effectiveMinutes } from "@/lib/types";
 
 export default async function CoursesPage() {
@@ -79,7 +80,7 @@ export default async function CoursesPage() {
                         <span>{formatMinutes(totalMinutes)} total</span>
                       </div>
 
-                      <div className="mt-4 flex flex-wrap gap-2">
+                      <div className="mt-4 flex flex-wrap items-center gap-2">
                         {nextLesson && !isFinished && (
                           <Link href={`/player/${nextLesson.id}`} className="btn btn-primary btn-sm">
                             {nextLesson.last_position_seconds > 0 ? "Resume" : "Start next"}
@@ -93,6 +94,13 @@ export default async function CoursesPage() {
                             Shift Schedule
                           </Link>
                         )}
+                        <span className="ml-auto">
+                          <CourseReorderControls
+                            courseId={course.id}
+                            order={courses.map((c) => c.id)}
+                            index={index}
+                          />
+                        </span>
                       </div>
                     </article>
                   </li>

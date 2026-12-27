@@ -6,6 +6,8 @@ import { formatDayLabel, formatLongDate, formatMinutes, todayInTimeZone } from "
 import { CourseSettingsForm } from "@/components/CourseSettingsForm";
 import { ShiftSchedulePanel } from "@/components/ShiftSchedulePanel";
 import { DeleteCourseButton } from "@/components/DeleteCourseButton";
+import { CourseLessonsList } from "@/components/CourseLessonsList";
+import { TargetDatePlanner } from "@/components/TargetDatePlanner";
 import { effectiveMinutes } from "@/lib/types";
 
 export default async function CourseDetailPage({
@@ -127,6 +129,23 @@ export default async function CourseDetailPage({
         </section>
       </div>
 
+      <section className="mt-8" aria-labelledby="target-heading">
+        <h2 id="target-heading" className="mb-3 text-lg font-semibold tracking-tight">
+          Deadline planner
+        </h2>
+        <TargetDatePlanner
+          courseId={course.id}
+          lessons={unfinished.map((l) => ({
+            id: l.id,
+            position: l.position,
+            duration_seconds: l.duration_seconds,
+          }))}
+          studyDays={course.study_days}
+          playbackSpeed={course.playback_speed}
+          today={today}
+        />
+      </section>
+
       <section className="mt-8" aria-labelledby="lessons-heading">
         <div className="mb-3 flex items-baseline justify-between">
           <h2 id="lessons-heading" className="text-lg font-semibold tracking-tight">
@@ -136,51 +155,19 @@ export default async function CourseDetailPage({
             {completed.length} done · {unfinished.length} left
           </span>
         </div>
-        <ol className="card divide-y divide-line overflow-hidden">
-          {lessons.map((lesson) => {
-            const isDone = lesson.completed_at !== null;
-            const minutes = effectiveMinutes(lesson.duration_seconds, course.playback_speed);
-            const isOverdue = !isDone && lesson.scheduled_date !== null && lesson.scheduled_date < today;
-            const isToday = !isDone && lesson.scheduled_date === today;
-            return (
-              <li key={lesson.id} className="flex items-center gap-4 px-4 py-3 sm:px-5">
-                <span
-                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-xs font-bold ${
-                    isDone
-                      ? "bg-success-soft text-success"
-                      : isOverdue
-                        ? "bg-warn-soft text-warn"
-                        : "bg-surface-2 text-ink-soft"
-                  }`}
-                  aria-label={isDone ? "Completed" : `Lesson ${lesson.position}`}
-                >
-                  {isDone ? "✓" : lesson.position}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className={`truncate text-sm font-medium ${isDone ? "text-muted line-through" : ""}`}>
-                    {lesson.title}
-                  </p>
-                  <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted">
-                    <span>
-                      {lesson.scheduled_date ? formatDayLabel(lesson.scheduled_date) : "Unscheduled"}
-                    </span>
-                    <span aria-hidden="true">·</span>
-                    <span>{formatMinutes(minutes)}</span>
-                    {isToday && <span className="badge badge-accent">Today</span>}
-                    {isOverdue && <span className="badge badge-warn">Overdue</span>}
-                  </p>
-                </div>
-                {isDone ? (
-                  <span className="badge badge-success shrink-0">Done</span>
-                ) : (
-                  <Link href={`/player/${lesson.id}`} className="btn btn-secondary btn-sm shrink-0">
-                    Study
-                  </Link>
-                )}
-              </li>
-            );
-          })}
-        </ol>
+        <CourseLessonsList
+          lessons={lessons.map((l) => ({
+            id: l.id,
+            position: l.position,
+            title: l.title,
+            duration_seconds: l.duration_seconds,
+            scheduled_date: l.scheduled_date,
+            completed_at: l.completed_at,
+            bookmarked: l.bookmarked,
+          }))}
+          playbackSpeed={course.playback_speed}
+          today={today}
+        />
       </section>
 
       <section className="mt-8" aria-labelledby="danger-heading">

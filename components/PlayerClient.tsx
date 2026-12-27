@@ -1,9 +1,87 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { formatDuration } from "@/lib/dates";
+import { BookmarkButton } from "@/components/BookmarkButton";
+
+function PlaylistSearch({
+  playlist,
+  currentLessonId,
+}: {
+  playlist: PlaylistItem[];
+  currentLessonId: string;
+}) {
+  const [query, setQuery] = useState("");
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return playlist;
+    return playlist.filter(
+      (item) => item.title.toLowerCase().includes(q) || String(item.position) === q,
+    );
+  }, [playlist, query]);
+
+  return (
+    <>
+      <div className="border-b border-line px-4 py-3">
+        <label htmlFor="playlist-search" className="sr-only">
+          Search lessons
+        </label>
+        <input
+          id="playlist-search"
+          type="search"
+          className="input"
+          placeholder="Search lessons…"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          autoComplete="off"
+        />
+      </div>
+      <ol className="max-h-[28rem] overflow-y-auto">
+        {filtered.map((item) => {
+          const current = item.id === currentLessonId;
+          return (
+            <li key={item.id}>
+              <Link
+                href={`/player/${item.id}`}
+                aria-current={current ? "page" : undefined}
+                className={`flex items-center gap-3 border-b border-line px-4 py-2.5 text-sm last:border-b-0 transition-colors ${
+                  current ? "bg-accent-soft" : "hover:bg-surface-2"
+                }`}
+              >
+                <span
+                  className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[11px] font-bold ${
+                    item.completed
+                      ? "bg-success-soft text-success"
+                      : current
+                        ? "bg-accent text-white"
+                        : "bg-surface-2 text-muted"
+                  }`}
+                >
+                  {item.completed ? "✓" : item.position}
+                </span>
+                <span
+                  className={`min-w-0 flex-1 truncate ${
+                    current ? "font-semibold text-accent" : item.completed ? "text-muted" : "text-ink-soft"
+                  }`}
+                >
+                  {item.title}
+                </span>
+                <span className="shrink-0 text-[11px] text-muted">
+                  {Math.round(item.duration_seconds / 60)}m
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+        {filtered.length === 0 && (
+          <li className="muted px-4 py-3 text-sm">No lessons match “{query}”.</li>
+        )}
+      </ol>
+    </>
+  );
+}
 
 // Minimal typings for the YouTube IFrame Player API.
 interface YTPlayer {
@@ -71,6 +149,7 @@ interface LessonProp {
   made_for_kids: boolean;
   scheduled_date: string | null;
   duration_seconds: number;
+  bookmarked?: boolean;
 }
 
 interface PlaylistItem {
@@ -294,6 +373,47 @@ export function PlayerClient({ lesson, course, nextLessonId, playlist, completed
     };
   }, [savePosition]);
 
+  // Keyboard shortcuts: C complete, U undo, N next lesson, [ / ] speed.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) return;
+
+      if (e.key === "c" || e.key === "C") {
+        if (!completedRef.current) {
+          e.preventDefault();
+          void markComplete();
+        }
+      } else if (e.key === "u" || e.key === "U") {
+        if (completedRef.current) {
+          e.preventDefault();
+          void undo();
+        }
+      } else if (e.key === "n" || e.key === "N") {
+        if (nextLessonId) {
+          e.preventDefault();
+          router.push(`/player/${nextLessonId}`);
+        }
+      } else if (e.key === "]" || e.key === "[") {
+        const player = playerRef.current;
+        if (!player) return;
+        const rates = player.getAvailablePlaybackRates();
+        if (rates.length === 0) return;
+        const current = player.getPlaybackRate();
+        const idx = rates.findIndex((r) => Math.abs(r - current) < 0.01);
+        const nextIdx = Math.max(0, Math.min(rates.length - 1, idx + (e.key === "]" ? 1 : -1)));
+        if (nextIdx !== idx) {
+          e.preventDefault();
+          player.setPlaybackRate(rates[nextIdx]);
+          setAppliedSpeed(rates[nextIdx]);
+        }
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [markComplete, undo, nextLessonId, router]);
+
   const coursePercent =
     playlist.length > 0 ? Math.round((completedCount / playlist.length) * 100) : 0;
   const totalDuration = lesson.duration_seconds;
@@ -309,6 +429,9 @@ export function PlayerClient({ lesson, course, nextLessonId, playlist, completed
           <h1 className="font-display mt-2 text-2xl leading-snug tracking-tight sm:text-3xl">
             {lesson.position}. {lesson.title}
           </h1>
+          <div className="mt-1">
+            <BookmarkButton lessonId={lesson.id} initial={!!lesson.bookmarked} />
+          </div>
         </div>
         <div className="min-w-[140px] text-right">
           <p className="text-xs text-muted">
@@ -381,7 +504,10 @@ export function PlayerClient({ lesson, course, nextLessonId, playlist, completed
                 {error}
               </p>
             )}
-            <p className="mt-4 text-xs text-muted">Video provided by YouTube.</p>
+            <p className="mt-4 text-xs text-muted">
+              Shortcuts: <kbd>C</kbd> complete · <kbd>U</kbd> undo · <kbd>N</kbd> next · <kbd>[</kbd>{" "}
+              <kbd>]</kbd> speed. Video provided by YouTube.
+            </p>
           </div>
         </div>
 
@@ -391,44 +517,7 @@ export function PlayerClient({ lesson, course, nextLessonId, playlist, completed
             <p className="text-sm font-semibold">Up next</p>
             <p className="text-xs text-muted">{course.title}</p>
           </div>
-          <ol className="max-h-[28rem] overflow-y-auto">
-            {playlist.map((item) => {
-              const current = item.id === lesson.id;
-              return (
-                <li key={item.id}>
-                  <Link
-                    href={`/player/${item.id}`}
-                    aria-current={current ? "page" : undefined}
-                    className={`flex items-center gap-3 border-b border-line px-4 py-2.5 text-sm last:border-b-0 transition-colors ${
-                      current ? "bg-accent-soft" : "hover:bg-surface-2"
-                    }`}
-                  >
-                    <span
-                      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[11px] font-bold ${
-                        item.completed
-                          ? "bg-success-soft text-success"
-                          : current
-                            ? "bg-accent text-white"
-                            : "bg-surface-2 text-muted"
-                      }`}
-                    >
-                      {item.completed ? "✓" : item.position}
-                    </span>
-                    <span
-                      className={`min-w-0 flex-1 truncate ${
-                        current ? "font-semibold text-accent" : item.completed ? "text-muted" : "text-ink-soft"
-                      }`}
-                    >
-                      {item.title}
-                    </span>
-                    <span className="shrink-0 text-[11px] text-muted">
-                      {Math.round(item.duration_seconds / 60)}m
-                    </span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ol>
+          <PlaylistSearch playlist={playlist} currentLessonId={lesson.id} />
         </aside>
       </div>
     </div>

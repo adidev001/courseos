@@ -150,3 +150,57 @@ export function totalEffectiveMinutes(
 ): number {
   return lessons.reduce((sum, l) => sum + effectiveMinutes(l, speed), 0);
 }
+
+export interface TargetPlan {
+  /** Minimum daily minutes that would finish on or before the target date. */
+  requiredDailyMinutes: number;
+  /** Projected finish date at that daily budget (null if no lessons). */
+  finishDate: string | null;
+  /** Whether the target is reachable at all (e.g. target date in the past). */
+  reachable: boolean;
+}
+
+/**
+ * Deadline mode (read-only): the smallest daily minute budget (binary search)
+ * that finishes the unfinished lessons on or before `targetDate`.
+ */
+export function planForTargetDate(
+  lessons: SchedulableLesson[],
+  options: Omit<ScheduleOptions, "daily_minutes">,
+  targetDate: string,
+): TargetPlan {
+  if (lessons.length === 0) {
+    return { requiredDailyMinutes: 0, finishDate: null, reachable: true };
+  }
+
+  const finishAt = (dailyMinutes: number) =>
+    scheduleLessons(lessons, { ...options, daily_minutes: dailyMinutes }).finishDate;
+
+  const maxLesson = Math.max(...lessons.map((l) => effectiveMinutes(l, options.playback_speed)));
+  const totalMinutes = totalEffectiveMinutes(lessons, options.playback_speed);
+  // Upper bound: put everything on the first study day.
+  const upper = Math.max(1, Math.ceil(totalMinutes));
+  const finishAtMax = finishAt(upper);
+  if (!finishAtMax || finishAtMax > targetDate) {
+    return { requiredDailyMinutes: upper, finishDate: finishAtMax, reachable: false };
+  }
+
+  let lo = 1;
+  let hi = upper;
+  while (lo < hi) {
+    const mid = Math.floor((lo + hi) / 2);
+    const finish = finishAt(mid);
+    if (finish && finish <= targetDate) hi = mid;
+    else lo = mid + 1;
+  }
+  // Below the longest lesson every lesson becomes a lone "long session" day,
+  // which would report an unrealistically tiny budget (e.g. 1m/day). Suggest at
+  // least the longest lesson so the plan doesn't rely on that quirk.
+  const required = Math.max(lo, Math.ceil(maxLesson));
+  const finishDate = finishAt(required);
+  return {
+    requiredDailyMinutes: required,
+    finishDate,
+    reachable: finishDate !== null && finishDate <= targetDate,
+  };
+}

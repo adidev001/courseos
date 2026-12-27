@@ -6,6 +6,7 @@ export async function getCourses(supabase: SupabaseClient, userId: string): Prom
     .from("courses")
     .select("*")
     .eq("user_id", userId)
+    .order("sort_order", { ascending: true })
     .order("created_at", { ascending: true });
   return (data ?? []) as Course[];
 }
@@ -37,6 +38,28 @@ export async function getCourseLessons(supabase: SupabaseClient, userId: string,
     .eq("course_id", courseId)
     .order("position", { ascending: true });
   return (data ?? []) as Lesson[];
+}
+
+/** Dates (YYYY-MM-DD) on which playback was started, ascending. */
+export async function getStudyDays(supabase: SupabaseClient, userId: string): Promise<string[]> {
+  const { data } = await supabase
+    .from("study_days")
+    .select("date")
+    .eq("user_id", userId)
+    .order("date", { ascending: true });
+  return ((data ?? []) as { date: string }[]).map((r) => r.date);
+}
+
+/** Notes keyed by lesson id for a user (or one lesson). */
+export async function getLessonNotes(
+  supabase: SupabaseClient,
+  userId: string,
+  lessonId?: string,
+): Promise<Map<string, string>> {
+  let query = supabase.from("lesson_notes").select("lesson_id, body").eq("user_id", userId);
+  if (lessonId) query = query.eq("lesson_id", lessonId);
+  const { data } = await query;
+  return new Map(((data ?? []) as { lesson_id: string; body: string }[]).map((n) => [n.lesson_id, n.body]));
 }
 
 /** Lesson ids for today (scheduled today, unfinished) across all courses. */

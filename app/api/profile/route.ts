@@ -13,14 +13,14 @@ export async function PATCH(request: Request) {
   } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
 
-  let body: { time_zone?: string; display_name?: string };
+  let body: { time_zone?: string; display_name?: string; reminder_time?: string | null };
   try {
     body = await request.json();
   } catch {
     return NextResponse.json({ error: "Invalid request" }, { status: 400 });
   }
 
-  const updates: Record<string, string> = {};
+  const updates: Record<string, string | null> = {};
 
   if (body.time_zone !== undefined) {
     const timeZone = String(body.time_zone).trim();
@@ -30,6 +30,14 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: "Invalid time zone" }, { status: 400 });
     }
     updates.time_zone = timeZone;
+  }
+
+  if (body.reminder_time !== undefined) {
+    const value = body.reminder_time === null ? null : String(body.reminder_time).trim();
+    if (value !== null && !/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) {
+      return NextResponse.json({ error: "Reminder time must be HH:MM (24h)." }, { status: 400 });
+    }
+    updates.reminder_time = value;
   }
 
   if (body.display_name !== undefined) {
@@ -64,7 +72,7 @@ export async function PATCH(request: Request) {
   } else {
     const { error } = await supabase
       .from("profiles")
-      .insert({ user_id: user.id, time_zone: updates.time_zone ?? "UTC", ...updates });
+      .insert({ user_id: user.id, time_zone: (updates.time_zone as string | undefined) ?? "UTC", ...updates });
     if (error) return NextResponse.json({ error: error.message }, { status: 400 });
   }
 

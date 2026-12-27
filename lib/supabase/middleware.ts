@@ -35,7 +35,12 @@ export async function updateSession(request: NextRequest) {
 
   const path = request.nextUrl.pathname;
   const isPublic =
-    path === "/login" || path.startsWith("/privacy") || path.startsWith("/terms") || path.startsWith("/auth");
+    path === "/login" ||
+    path === "/demo" ||
+    path === "/manifest.webmanifest" ||
+    path.startsWith("/privacy") ||
+    path.startsWith("/terms") ||
+    path.startsWith("/auth");
 
   if (!signedIn && !isPublic) {
     const url = request.nextUrl.clone();
