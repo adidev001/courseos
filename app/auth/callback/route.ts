@@ -31,7 +31,7 @@ export async function GET(request: Request) {
 
   const { error } = await supabase.auth.exchangeCodeForSession(code);
   if (error) {
-    const rejected = /invite|not on|allowed|403/i.test(error.message);
+    const rejected = /invite|limit|403/i.test(error.message);
     return NextResponse.redirect(`${origin}/login?error=${rejected ? "rejected" : "auth"}`);
   }
 

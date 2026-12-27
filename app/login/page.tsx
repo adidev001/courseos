@@ -59,12 +59,12 @@ export default async function LoginPage({
               {error && (
                 <p className="mt-3 text-sm text-danger" role="alert">
                   {error === "rejected"
-                    ? "This email isn't on the invite list."
+                    ? "CourseOS is invite-only now. Ask the owner to add your email."
                     : "Sign-in didn't complete. Try again."}
                 </p>
               )}
               <p className="mt-3 text-xs leading-relaxed text-muted">
-                Access is limited to invited emails. By continuing you agree to the{" "}
+                The first 10 accounts can sign up freely; after that it&apos;s invite-only. By continuing you agree to the{" "}
                 <Link href="/terms" className="link">Terms</Link> and{" "}
                 <Link href="/privacy" className="link">Privacy Policy</Link>.
               </p>

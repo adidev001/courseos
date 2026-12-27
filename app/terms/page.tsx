@@ -13,8 +13,8 @@ export default function TermsPage() {
 
       <div className="card mt-8 space-y-6 p-6 text-sm leading-relaxed text-ink-soft sm:p-8">
         <p>
-          CourseOS is a small private study-planning app. Access is limited to invited users. By signing in you agree
-          to these terms.
+          CourseOS is a small private study-planning app. The first 10 accounts can sign up freely; after that,
+          access is invite-only. By signing in you agree to these terms.
         </p>
 
         <section>
@@ -47,7 +47,7 @@ export default function TermsPage() {
         <section>
           <h2 className="mb-2 text-base font-semibold text-ink">Ending use</h2>
           <p>
-            You can delete your account and data at any time from Settings. We may remove access for invited users at our
+            You can delete your account and data at any time from Settings. We may remove access for accounts at our
             discretion.
           </p>
         </section>

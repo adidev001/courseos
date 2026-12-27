@@ -5,7 +5,7 @@
 
 CourseOS turns public YouTube playlists into realistic daily study plans — and keeps them realistic when life gets in the way. Paste a playlist, set your daily time, show up and finish. When you fall behind, **Shift Schedule** recalculates your remaining lessons from today without ever touching completed work.
 
-Built for a small invited group (up to 5 users), with a focus on **reliable schedule recovery** as the core differentiator.
+Built for a small group (the first 10 accounts sign up freely, then invite-only), with a focus on **reliable schedule recovery** as the core differentiator.
 
 ---
 
@@ -40,7 +40,7 @@ Built for a small invited group (up to 5 users), with a focus on **reliable sche
 
 | Area | What it does |
 |---|---|
-| **Access control** | Google sign-in restricted to a 5-email allowlist (`allowed_emails`), enforced server-side by a Supabase **Before User Created** auth hook. |
+| **Access control** | Google sign-in is open to the first 10 unique accounts; after that it is invite-only (`allowed_emails`). Enforced server-side by a Supabase **Before User Created** auth hook. |
 | **Playlist import** | Reads every page of `playlistItems.list`, fetches durations in batches of 50 via `videos.list`. Skips private, deleted, non-embeddable, live and upcoming videos and reports the skipped count. Atomic: a failed import saves nothing. Limits: 500 videos/playlist, 5 courses/user. Duplicate playlists rejected. |
 | **Per-course planning** | Each course has its own study days, daily minutes and playback speed. Effective time = duration ÷ speed. Lessons stay in order and are never split. |
 | **Today dashboard** | Your daily command center: greeting, daily target, completed count, remaining study time, today's lessons with Start/Resume, overall progress, overdue indicator and Shift Schedule. Rest days show the next study date and **Study anyway**. |
@@ -70,7 +70,7 @@ Built for a small invited group (up to 5 users), with a focus on **reliable sche
 ```
 Browser (Next.js App Router, React Server Components + client components)
    │
-   ├── Supabase Auth (Google OAuth) ──> Before User Created hook ──> allowed_emails check
+   ├── Supabase Auth (Google OAuth) ──> Before User Created hook ──> first 10 free, then allowed_emails
    ├── Supabase Postgres (RLS: auth.uid() = user_id on every table)
    └── Next.js route handlers (/app/api/*) — server-side only
          ├── YouTube Data API v3 (YOUTUBE_API_KEY never leaves the server)
@@ -170,9 +170,9 @@ npm install
    - Site URL: `http://localhost:3000` (and your production URL)
    - Redirect URLs: `http://localhost:3000/auth/callback` (and `https://<your-domain>/auth/callback`)
 5. **Before User Created hook** — Authentication → Hooks → enable Postgres hook pointing to `public.before_user_created`. (Also configured in `supabase/config.jsonc`; `npx supabase config push --yes` can push auth settings.)
-6. **Invite users** (up to 5, lowercase) in the SQL editor:
+6. **Account limit** — the first 10 unique accounts can sign up freely. After that, add extra emails (lowercase) to the invite list in the SQL editor:
    ```sql
-   insert into public.allowed_emails (email) values ('you@example.com');
+   insert into public.allowed_emails (email) values ('friend@example.com');
    ```
 
 ### 4. YouTube Data API
@@ -203,7 +203,7 @@ npm test           # scheduler unit tests
 npm run build      # production build + type check
 ```
 
-Open `http://localhost:3000`, sign in with an invited Google account, and you'll land on the app.
+Open `http://localhost:3000`, sign in with a Google account, and you'll land on the app.
 
 ---
 
@@ -213,7 +213,7 @@ All tables live in `public` with **Row Level Security enabled**. User-owned tabl
 
 | Table | Purpose |
 |---|---|
-| `allowed_emails` | Invite allowlist (max 5, enforced by trigger). No client access — grants revoked from `anon`/`authenticated`. |
+| `allowed_emails` | Invite allowlist used after the first 10 accounts. No client access — grants revoked from `anon`/`authenticated`. |
 | `profiles` | Per-user settings: `time_zone`, `display_name`. |
 | `courses` | Imported playlists with `study_days`, `daily_minutes`, `playback_speed`, `api_refreshed_at`. Unique `(user_id, youtube_playlist_id)` and `(id, user_id)`. |
 | `lessons` | Ordered lessons with duration, `made_for_kids`, `scheduled_date`, `last_position_seconds`, `completed_at`. Unique `(course_id, position)`; composite FK cascades with the course. |
@@ -221,7 +221,7 @@ All tables live in `public` with **Row Level Security enabled**. User-owned tabl
 
 Functions:
 
-- **`public.before_user_created(jsonb)`** — auth hook; rejects emails not in `allowed_emails`.
+- **`public.before_user_created(jsonb)`** — auth hook; allows the first 10 accounts freely, then requires the email to be in `allowed_emails`.
 - **`public.handle_new_user()`** — creates a `profiles` row on signup.
 - **`public.import_course(...)`** — atomic import RPC; enforces the 5-course / 500-video / duplicate checks server-side.
 
@@ -340,7 +340,7 @@ See `claude.md` and `prd.md` (v1.4). Highlights:
 
 | Symptom | Likely cause / fix |
 |---|---|
-| "This email isn't on the invite list." | Add the lowercase email to `allowed_emails` (max 5 rows). |
+| "CourseOS is invite-only now." | 10 accounts already exist. Add the email to `allowed_emails` (lowercase). |
 | `Unable to exchange external code` on sign-in | Google OAuth client secret mismatch or redirect URI missing (`https://<ref>.supabase.co/auth/v1/callback`). |
 | "Playlist not found or is private" | The playlist must be public/unlisted. |
 | "No importable videos found" | All videos were private, deleted, live, upcoming or non-embeddable. |
